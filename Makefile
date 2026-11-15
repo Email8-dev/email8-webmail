@@ -76,7 +76,7 @@ help: ## Show this help
 
 build: ## Build the web bundle (version-stamped; copies repo .env into build/web/)
 	@BUILD_HASH=$$(git log -1 --format=%cd --date=format:%y%m%d-%H%M 2>/dev/null); \
-	flutter build web --release --dart-define=SENTIN8_VERSION=$${BUILD_HASH}; \
+	flutter build web --release --dart-define=SENTIN8_VERSION=$${BUILD_HASH} --no-tree-shake-icons; \
 	if [ -f .env ]; then cp .env build/web/.env; echo "→ copied .env into build/web/"; fi
 
 run: ## Flutter web dev server (port $(APP_PORT))

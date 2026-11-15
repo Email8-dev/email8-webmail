@@ -28,10 +28,12 @@
             "email",
             "email8:mail:read",
             "email8:mail:write",
+            "email8:submission:send",
+            "email8:sieve:manage",
             "email8:groupware:read",
             "email8:groupware:write",
-            "storage:env:read",
-            "storage:env:write"
+            "sentin8:storage:env:read",
+            "sentin8:storage:env:write"
           ],
           "consent_required": false
         }
