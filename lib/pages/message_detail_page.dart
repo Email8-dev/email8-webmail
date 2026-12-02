@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import '../app_context.dart';
+import '../services.dart';
 import '../theme.dart';
 
 class MessageDetailPage extends StatefulWidget {
@@ -41,43 +42,42 @@ class _MessageDetailPageState extends State<MessageDetailPage> {
               'id', 'subject', 'from', 'to', 'cc', 'receivedAt', 'sentAt',
               'keywords', 'hasAttachment', 'preview',
             ],
-          },
-          'g0',
-        ],
-        [
-          'Email/get',
-          {
-            'ids': [widget.emailId],
-            'properties': ['#bodyValues'],
+            // Ask for the decoded text body in the SAME call. Without these
+            // the server returns no `bodyValues` and the page has nothing to
+            // render below the header.
             'bodyProperties': ['partId', 'type', 'charset'],
             'fetchTextBodyValues': true,
             'fetchHTMLBodyValues': false,
           },
-          'g1',
+          'g0',
         ],
       ]);
       Map<String, dynamic>? msg;
       String? body;
       for (final r in responses) {
         if (r is! List || r.length < 2) continue;
-        final args = (r[1] as Map<String, dynamic>? ?? {});
-        if (r[0] == 'Email/get' && args['list'] is List) {
-          final list = args['list'] as List<dynamic>;
-          if (list.isNotEmpty) {
-            msg = (list.first as Map<String, dynamic>);
-          }
-        }
-        if (r[0] == 'Email/get' && args['list'] != null) {
-          // The second call (bodyValues) - matched by call order.
+        final args = jsonMap(r[1]);
+        if (r[0] == 'Email/get' && jsonList(args['list']).isNotEmpty) {
+          final list = jsonMapList(args['list']);
+          msg = list.first;
         }
       }
-      // Simple fetch of body via a second pass isn't available in the
-      // single-part store; the preview body is rendered when the server
-      // returns bodyValues in the same response (P2 multi-part).
+      // Render the decoded text body when the server sent one, and fall back
+      // to the stored preview for messages whose body is HTML-only (the page
+      // does not render HTML) or not yet available.
+      final bodyValues = jsonMap(msg?['bodyValues']);
+      String? text;
+      for (final v in bodyValues.values) {
+        final value = jsonMap(v)['value'];
+        if (value is String && value.isNotEmpty) {
+          text = value;
+          break;
+        }
+      }
       if (mounted) {
         setState(() {
           _message = msg;
-          _body = (msg?['preview'] as String?) ?? body;
+          _body = text ?? (msg?['preview'] as String?) ?? body;
         });
       }
     } catch (e) {
@@ -91,7 +91,7 @@ class _MessageDetailPageState extends State<MessageDetailPage> {
     if (m == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final from = (m['from'] as Map<String, dynamic>? ?? {});
+    final from = firstAddress(m['from']);
     return SingleChildScrollView(
       key: const Key('message-detail'),
       padding: const EdgeInsets.all(Sentin8Spacing.lg),
@@ -119,7 +119,14 @@ class _MessageDetailPageState extends State<MessageDetailPage> {
             ],
           ),
           const Divider(),
-          SelectableText(_body ?? '', style: Sentin8Text.bodyMedium),
+          // SelectionArea keeps the body selectable/copyable while the child
+          // stays a plain Text - SelectableText alone exposes no text
+          // semantics node, so the body was invisible to screen readers (and
+          // to anything reading the semantics tree).
+          SelectionArea(
+            key: const Key('message-body'),
+            child: Text(_body ?? '', style: Sentin8Text.bodyMedium),
+          ),
         ],
       ),
     );

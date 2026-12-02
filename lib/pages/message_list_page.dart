@@ -8,6 +8,7 @@
 
 import 'package:flutter/material.dart';
 import '../app_context.dart';
+import '../services.dart';
 import '../theme.dart';
 import '../url_router_shim.dart';
 
@@ -65,9 +66,9 @@ class _MessageListPageState extends State<MessageListPage> {
         itemCount: messages.length,
         itemBuilder: (context, i) {
           final m = messages[i];
-          final keywords = (m['keywords'] as Map<String, dynamic>? ?? {});
+          final keywords = jsonMap(m['keywords']);
           final unread = !keywords.containsKey(r'$seen');
-          final from = (m['from'] as Map<String, dynamic>? ?? {});
+          final from = firstAddress(m['from']);
           final subject = (m['subject'] as String?) ?? '(no subject)';
           return ListTile(
             key: Key('message-${m['id']}'),
@@ -76,7 +77,10 @@ class _MessageListPageState extends State<MessageListPage> {
               color: unread ? Sentin8Colors.primary : null,
             ),
             title: Text(
-              (from['name'] as String?) ?? (from['email'] as String?) ?? '',
+              (from['name'] as String?) ??
+                  (from['email'] as String?) ??
+                  (m['subject'] as String?) ??
+                  '',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: unread
@@ -92,7 +96,7 @@ class _MessageListPageState extends State<MessageListPage> {
               _timeLabel(m['receivedAt'] as String?),
               style: Sentin8Text.labelSmall,
             ),
-            onTap: () => navigateTo('/message/${m['id']}'),
+            onTap: () => openRoute('/message/${m['id']}'),
           );
         },
       ),

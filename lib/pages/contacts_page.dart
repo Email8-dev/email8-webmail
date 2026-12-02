@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import '../app_context.dart';
+import '../services.dart';
 import '../theme.dart';
 
 class ContactsPage extends StatefulWidget {
@@ -39,9 +40,7 @@ class _ContactsPageState extends State<ContactsPage> {
       final contacts = <Map<String, dynamic>>[];
       for (final r in responses) {
         if (r is List && r.length > 1 && r[0] == 'ContactCard/get') {
-          final args = r[1] as Map<String, dynamic>;
-          contacts.addAll((args['list'] as List<dynamic>? ?? [])
-              .whereType<Map<String, dynamic>>());
+          contacts.addAll(jsonMapList(jsonMap(r[1])['list']));
         }
       }
       if (mounted) setState(() => _contacts = contacts);

@@ -14,6 +14,39 @@ export 'package:sentin8/sentin8.dart' show BffApiClient, ApiResponse;
 
 import 'package:sentin8/sentin8.dart';
 
+/// Coerce a decoded-JSON value to an object map.
+///
+/// `dart2js` builds a JSON object as a special Map type that does NOT satisfy
+/// `as Map<String, dynamic>`; a bare cast therefore throws
+/// "type 'minified:v<dynamic>' is not a subtype of type 'Map<String,
+/// dynamic>?'" - which is exactly what crashed the message list the moment the
+/// first Email/get row reached `m['keywords'] as Map<String, dynamic>?`.
+///
+/// Every JMAP payload crosses this helper instead, so a shape surprise
+/// degrades to "field absent" rather than taking the whole page down.
+Map<String, dynamic> jsonMap(Object? v) {
+  if (v is Map<String, dynamic>) return v;
+  if (v is Map) {
+    return v.map((k, val) => MapEntry(k.toString(), val));
+  }
+  return const <String, dynamic>{};
+}
+
+/// Coerce a decoded-JSON value to a list. See [jsonMap].
+List<dynamic> jsonList(Object? v) => v is List ? v : const <dynamic>[];
+
+/// Coerce a decoded-JSON value to a list of object maps. See [jsonMap].
+List<Map<String, dynamic>> jsonMapList(Object? v) =>
+    jsonList(v).map(jsonMap).toList();
+
+/// The first address in a JMAP address list (a JMAP `from` is a LIST of
+/// addresses, not a single object).
+///
+/// Returns the empty map when the field is absent, so callers can read
+/// `email`/`name` straight out of it without a null dance.
+Map<String, dynamic> firstAddress(Object? v) =>
+    jsonMapList(v).isEmpty ? const <String, dynamic>{} : jsonMapList(v).first;
+
 /// Centralized service registry for Webmail.
 ///
 /// The Store service exposes the JMAP surface (`POST /jmap`,
@@ -57,8 +90,8 @@ class WebmailServices {
     if (!resp.isSuccess) {
       throw JmapException('jmap request failed: ${resp.statusCode}');
     }
-    final data = resp.data as Map<String, dynamic>?;
-    return (data?['methodResponses'] as List<dynamic>? ?? []);
+    final data = jsonMap(resp.data);
+    return jsonList(data['methodResponses']);
   }
 
   /// `Email/query` → ids for a filter (helper over the batch API).
@@ -69,10 +102,8 @@ class WebmailServices {
     ]);
     for (final r in responses) {
       if (r is List && r.length > 1 && r[0] == 'Email/query') {
-        final args = r[1] as Map<String, dynamic>;
-        return (args['ids'] as List<dynamic>? ?? [])
-            .map((e) => e.toString())
-            .toList();
+        final args = jsonMap(r[1]);
+        return jsonList(args['ids']).map((e) => e.toString()).toList();
       }
     }
     return [];
@@ -96,10 +127,8 @@ class WebmailServices {
     ]);
     for (final r in responses) {
       if (r is List && r.length > 1 && r[0] == 'Email/get') {
-        final args = r[1] as Map<String, dynamic>;
-        return (args['list'] as List<dynamic>? ?? [])
-            .whereType<Map<String, dynamic>>()
-            .toList();
+        final args = jsonMap(r[1]);
+        return jsonMapList(args['list']);
       }
     }
     return [];
@@ -112,10 +141,8 @@ class WebmailServices {
     ]);
     for (final r in responses) {
       if (r is List && r.length > 1 && r[0] == 'Mailbox/get') {
-        final args = r[1] as Map<String, dynamic>;
-        return (args['list'] as List<dynamic>? ?? [])
-            .whereType<Map<String, dynamic>>()
-            .toList();
+        final args = jsonMap(r[1]);
+        return jsonMapList(args['list']);
       }
     }
     return [];

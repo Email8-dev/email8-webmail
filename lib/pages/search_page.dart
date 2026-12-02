@@ -90,7 +90,7 @@ class _SearchPageState extends State<SearchPage> {
               maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text((m['preview'] as String?) ?? '',
               maxLines: 2, overflow: TextOverflow.ellipsis),
-          onTap: () => navigateTo('/message/${m['id']}'),
+          onTap: () => openRoute('/message/${m['id']}'),
         );
       },
     );

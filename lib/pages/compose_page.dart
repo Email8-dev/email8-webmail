@@ -8,6 +8,7 @@
 
 import 'package:flutter/material.dart';
 import '../app_context.dart';
+import '../services.dart';
 import '../theme.dart';
 
 class ComposePage extends StatefulWidget {
@@ -41,6 +42,12 @@ class _ComposePageState extends State<ComposePage> {
       _error = null;
     });
     try {
+      // 0. Resolve the drafts mailbox. The store keys mailboxes by UUID, so
+      //    a placeholder role name is rejected as an unknown mailbox and the
+      //    whole Email/set fails.
+      final draftsId = await _draftsMailboxId(services);
+      if (draftsId == null) throw Exception('no drafts mailbox found');
+
       // 1. Create the draft email.
       final draftResponses = await services.jmap([
         [
@@ -48,8 +55,8 @@ class _ComposePageState extends State<ComposePage> {
           {
             'create': {
               'draft': {
-                'mailboxIds': {draftsMailboxId(appContext!): true},
-                'from': [{'email': appContext.auth.user?.email ?? ''}],
+                'mailboxIds': {draftsId: true},
+                'from': [{'email': appContext!.auth.user?.email ?? ''}],
                 'to': [
                   for (final addr in _to.text.split(','))
                     if (addr.trim().isNotEmpty) {'email': addr.trim()}
@@ -66,9 +73,8 @@ class _ComposePageState extends State<ComposePage> {
       String? draftId;
       for (final r in draftResponses) {
         if (r is List && r.length > 1 && r[0] == 'Email/set') {
-          final created =
-              (r[1] as Map<String, dynamic>)['created'] as Map<String, dynamic>?;
-          draftId = (created?['draft'] as Map<String, dynamic>?)?['id'] as String?;
+          final created = jsonMap(jsonMap(r[1])['created']);
+          draftId = jsonMap(created['draft'])['id'] as String?;
         }
       }
       if (draftId == null) throw Exception('draft creation failed');
@@ -105,12 +111,23 @@ class _ComposePageState extends State<ComposePage> {
     }
   }
 
-  /// The account's drafts mailbox id - resolved via role=drafts, falling
-  /// back to the first mailbox when roles are absent (P1 store).
-  String draftsMailboxId(WebmailAppContext appContext) {
-    // The store provisions special-use mailboxes with role names as ids
-    // in the P1 surface; a Mailbox/get lookup lands with 4.1 sorting.
-    return 'drafts';
+  /// The account's drafts mailbox id, resolved from `Mailbox/get` by role.
+  ///
+  /// The store keys mailboxes by UUID; submitting a placeholder such as the
+  /// literal `'drafts'` is rejected as an unknown mailbox, which failed every
+  /// send from the UI. Falls back to the first mailbox whose name matches
+  /// "drafts" for servers that omit `role`.
+  Future<String?> _draftsMailboxId(WebmailServices services) async {
+    final boxes = await services.getMailboxes();
+    for (final b in boxes) {
+      if ((b['role'] as String?) == 'drafts') return b['id'] as String?;
+    }
+    for (final b in boxes) {
+      if (((b['name'] as String?) ?? '').toLowerCase() == 'drafts') {
+        return b['id'] as String?;
+      }
+    }
+    return boxes.isEmpty ? null : boxes.first['id'] as String?;
   }
 
   @override

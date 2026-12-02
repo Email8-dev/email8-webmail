@@ -61,7 +61,7 @@ class _MailboxListPageState extends State<MailboxListPage> {
             leading: Icon(_iconForRole(role)),
             title: Text(name, style: Sentin8Text.bodyMedium),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => navigateTo('/mailbox/${b['id']}'),
+            onTap: () => openRoute('/mailbox/${b['id']}'),
           );
         },
       ),

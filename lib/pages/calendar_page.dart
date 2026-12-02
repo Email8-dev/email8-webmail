@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import '../app_context.dart';
+import '../services.dart';
 import '../theme.dart';
 
 class CalendarPage extends StatefulWidget {
@@ -39,9 +40,7 @@ class _CalendarPageState extends State<CalendarPage> {
       final events = <Map<String, dynamic>>[];
       for (final r in responses) {
         if (r is List && r.length > 1 && r[0] == 'CalendarEvent/get') {
-          final args = r[1] as Map<String, dynamic>;
-          events.addAll((args['list'] as List<dynamic>? ?? [])
-              .whereType<Map<String, dynamic>>());
+          events.addAll(jsonMapList(jsonMap(r[1])['list']));
         }
       }
       if (mounted) setState(() => _events = events);

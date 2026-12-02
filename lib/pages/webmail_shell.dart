@@ -39,11 +39,17 @@ class _WebmailShellState extends State<WebmailShell> {
   void initState() {
     super.initState();
     _currentRoute = currentRoute();
+    routeNotifier.addListener(_adoptRoute);
     if (kIsWeb) {
-      web.window.onPopState.listen((_) {
-        if (mounted) setState(() { _currentRoute = currentRoute(); });
-      });
+      // Browser back/forward.
+      web.window.onPopState.listen((_) => _adoptRoute());
     }
+  }
+
+  @override
+  void dispose() {
+    routeNotifier.removeListener(_adoptRoute);
+    super.dispose();
   }
 
   void _navigate(String route) {
@@ -51,6 +57,13 @@ class _WebmailShellState extends State<WebmailShell> {
       _currentRoute = route;
     });
     navigateTo(route);
+  }
+
+  /// Adopt a route a child page opened, re-rendering the shell.
+  void _adoptRoute() {
+    if (!mounted) return;
+    final route = routeNotifier.value;
+    if (route != _currentRoute) setState(() => _currentRoute = route);
   }
 
   @override
