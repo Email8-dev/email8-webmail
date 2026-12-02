@@ -81,21 +81,53 @@ class _ComposePageState extends State<ComposePage> {
 
       // 2. Submit the draft (EmailSubmission/set, onSuccessDestroyEmail
       // clears the $draft keyword).
-      await services.jmap([
+      final submit = await services.jmap(
         [
-          'EmailSubmission/set',
-          {
-            'create': {
-              'send': {
-                'emailId': draftId,
-                'identityId': null,
-                'onSuccessDestroyEmail': ['#drafts'],
+          [
+            'EmailSubmission/set',
+            {
+              'create': {
+                'send': {
+                  'emailId': draftId,
+                  'identityId': null,
+                  'onSuccessDestroyEmail': ['#drafts'],
+                },
               },
             },
-          },
-          's0',
+            's0',
+          ],
         ],
-      ]);
+        // RFC 8620 §3.2: every method's capability URI MUST appear in `using`.
+        // The submission capability was missing, so the store refused the
+        // call outright ("a capability was used that was not in the using
+        // array") and no message was ever queued.
+        using: const [
+          'urn:ietf:params:jmap:core',
+          'urn:ietf:params:jmap:mail',
+          'urn:ietf:params:jmap:submission',
+        ],
+      );
+      // RFC 8620 §3.6: a failed method reports itself in the SAME response
+      // tuple, as `["error", {...}]` or via `notCreated`. Reporting "Message
+      // sent" without looking let a rejected submission look like a
+      // successful send, which is the worst possible outcome for the user.
+      String? submitError;
+      for (final r in submit) {
+        if (r is List && r.isNotEmpty && r[0] == 'error') {
+          submitError = jsonMap(r[1])['description']?.toString() ??
+              jsonMap(r[1])['type']?.toString();
+        }
+        if (r is List && r.length > 1 && r[0] == 'EmailSubmission/set') {
+          final notCreated = jsonMap(jsonMap(r[1])['notCreated']);
+          if (notCreated.isNotEmpty) {
+            final first = jsonMap(notCreated.values.first);
+            submitError = first['description']?.toString() ??
+                first['type']?.toString() ??
+                'submission rejected';
+          }
+        }
+      }
+      if (submitError != null) throw Exception(submitError);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Message sent')),
